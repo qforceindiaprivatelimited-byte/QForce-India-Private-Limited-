@@ -1,0 +1,491 @@
+{
+  "entities": {
+    "SuperAdmin": {
+      "title": "SuperAdmin",
+      "description": "Platform super administrator marker document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Plan": {
+      "title": "SubscriptionPlan",
+      "description": "SaaS subscription plan catalog with monthly and annual pricing.",
+      "type": "object",
+      "properties": {
+        "planId": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+        "name": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 240 },
+        "monthlyPrice": { "type": "number" },
+        "annualPrice": { "type": "number" },
+        "employeeLimit": { "type": "number" },
+        "siteLimit": { "type": "number" },
+        "features": { "type": "array" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["planId", "name", "monthlyPrice", "annualPrice", "employeeLimit", "siteLimit", "active", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account linked to a single tenant and role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["admin", "hr", "accountant", "supervisor", "employee"] },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "tenantId", "role", "status", "createdAt", "updatedAt"]
+    },
+    "Tenant": {
+      "title": "Tenant",
+      "description": "Registered security or facility management company account in the multi-tenant SaaS ERP.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 260 },
+        "psaraLicense": { "type": "string", "maxLength": 80 },
+        "gstNumber": { "type": "string", "maxLength": 24 },
+        "pfCode": { "type": "string", "maxLength": 40 },
+        "esiCode": { "type": "string", "maxLength": 40 },
+        "employeeLimit": { "type": "number" },
+        "planId": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual"] },
+        "status": { "type": "string", "enum": ["trial", "active", "past_due", "suspended"] },
+        "subscriptionEnd": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "companyName", "ownerUid", "ownerEmail", "city", "state", "employeeLimit", "planId", "billingCycle", "status", "createdAt", "updatedAt"]
+    },
+    "Invite": {
+      "title": "TenantInvite",
+      "description": "Email-scoped invitation for an employee, supervisor, HR, accountant, or admin to join a tenant.",
+      "type": "object",
+      "properties": {
+        "inviteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "hr", "accountant", "supervisor", "employee"] },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "invitedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["inviteId", "tenantId", "companyName", "email", "role", "status", "invitedByUid", "createdAt", "updatedAt"]
+    },
+    "Site": {
+      "title": "ClientSite",
+      "description": "Deployed client location or branch managed by a tenant.",
+      "type": "object",
+      "properties": {
+        "siteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "address": { "type": "string", "maxLength": 240 },
+        "shiftPattern": { "type": "string", "maxLength": 60 },
+        "geoLat": { "type": "number" },
+        "geoLng": { "type": "number" },
+        "geofenceMeters": { "type": "number" },
+        "headcount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["siteId", "tenantId", "name", "clientName", "city", "shiftPattern", "headcount", "status", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Employee master record with wage structure and PF/ESI/PT flags.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128 },
+        "empCode": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 160 },
+        "designation": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "department": { "type": "string", "enum": ["Security", "Facility", "Technical", "Operations", "Admin"] },
+        "siteId": { "type": "string", "maxLength": 128 },
+        "siteName": { "type": "string", "maxLength": 120 },
+        "monthlyBasic": { "type": "number" },
+        "monthlyHra": { "type": "number" },
+        "monthlyOtherAllowance": { "type": "number" },
+        "pfApplicable": { "type": "boolean" },
+        "esiApplicable": { "type": "boolean" },
+        "ptApplicable": { "type": "boolean" },
+        "overtimeHourlyRate": { "type": "number" },
+        "relieverDailyRate": { "type": "number" },
+        "uanNumber": { "type": "string", "maxLength": 24 },
+        "esiNumber": { "type": "string", "maxLength": 24 },
+        "bankLast4": { "type": "string", "maxLength": 8 },
+        "status": { "type": "string", "enum": ["active", "inactive", "on_leave"] },
+        "joinedDate": { "type": "string", "maxLength": 20 },
+        "uniqueCardId": { "type": "string", "maxLength": 48 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeId", "tenantId", "empCode", "fullName", "designation", "department", "monthlyBasic", "monthlyHra", "monthlyOtherAllowance", "pfApplicable", "esiApplicable", "ptApplicable", "overtimeHourlyRate", "relieverDailyRate", "status", "joinedDate", "createdAt", "updatedAt"]
+    },
+    "Enrollment": {
+      "title": "EmployeeEnrollment",
+      "description": "Isolated employee enrollment form KYC details, bank info, declaration acceptance, and verification flags.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uniqueCardId": { "type": "string", "minLength": 3, "maxLength": 48 },
+        "fullNameAsPerAadhaar": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "dob": { "type": "string", "maxLength": 20 },
+        "parentName": { "type": "string", "maxLength": 120 },
+        "mobile": { "type": "string", "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 160 },
+        "designation": { "type": "string", "maxLength": 80 },
+        "monthlySalary": { "type": "number" },
+        "aadhaarNumber": { "type": "string", "maxLength": 20 },
+        "panNumber": { "type": "string", "maxLength": 20 },
+        "pvcDetails": { "type": "string", "maxLength": 120 },
+        "presentAddress": { "type": "string", "maxLength": 300 },
+        "permanentAddress": { "type": "string", "maxLength": 300 },
+        "emergencyContactName": { "type": "string", "maxLength": 100 },
+        "emergencyContactNumber": { "type": "string", "maxLength": 24 },
+        "previousCompanyRef": { "type": "string", "maxLength": 240 },
+        "education": { "type": "string", "maxLength": 120 },
+        "bankName": { "type": "string", "maxLength": 100 },
+        "accountNumber": { "type": "string", "maxLength": 40 },
+        "ifscCode": { "type": "string", "maxLength": 20 },
+        "uanNumber": { "type": "string", "maxLength": 24 },
+        "esicNumber": { "type": "string", "maxLength": 24 },
+        "hasPassPhoto": { "type": "boolean" },
+        "hasAadhaarFront": { "type": "boolean" },
+        "hasAadhaarBack": { "type": "boolean" },
+        "hasPanPhoto": { "type": "boolean" },
+        "hasPvcPhoto": { "type": "boolean" },
+        "hasBankCheque": { "type": "boolean" },
+        "hasEmployeeSignature": { "type": "boolean" },
+        "termsAccepted": { "type": "boolean" },
+        "termsAcceptedDate": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["employeeId", "tenantId", "uniqueCardId", "fullNameAsPerAadhaar", "mobile", "designation", "monthlySalary", "termsAccepted", "createdAt", "updatedAt"]
+    },
+    "Attendance": {
+      "title": "AttendanceLog",
+      "description": "Mobile GPS attendance check-in/out and reliever shift log.",
+      "type": "object",
+      "properties": {
+        "attendanceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siteId": { "type": "string", "maxLength": 128 },
+        "siteName": { "type": "string", "maxLength": 120 },
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "shift": { "type": "string", "enum": ["Day", "Night", "General"] },
+        "status": { "type": "string", "enum": ["present", "half_day", "absent", "reliever"] },
+        "checkInTime": { "type": "string", "maxLength": 40 },
+        "checkOutTime": { "type": "string", "maxLength": 40 },
+        "checkInLat": { "type": "number" },
+        "checkInLng": { "type": "number" },
+        "checkOutLat": { "type": "number" },
+        "checkOutLng": { "type": "number" },
+        "overtimeHours": { "type": "number" },
+        "isReliever": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "verifiedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["attendanceId", "tenantId", "employeeId", "employeeName", "userId", "date", "shift", "status", "checkInTime", "overtimeHours", "isReliever", "createdAt", "updatedAt"]
+    },
+    "PayrollRun": {
+      "title": "PayrollRun",
+      "description": "Monthly payroll summary with PF, ESI, PT, overtime, and reliever totals.",
+      "type": "object",
+      "properties": {
+        "runId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "month": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$", "maxLength": 7 },
+        "status": { "type": "string", "enum": ["draft", "processed", "locked"] },
+        "totalEmployees": { "type": "number" },
+        "totalGross": { "type": "number" },
+        "totalEmployeePf": { "type": "number" },
+        "totalEmployerPf": { "type": "number" },
+        "totalEmployeeEsi": { "type": "number" },
+        "totalEmployerEsi": { "type": "number" },
+        "totalPt": { "type": "number" },
+        "totalOvertime": { "type": "number" },
+        "totalRelieverPay": { "type": "number" },
+        "totalNetPay": { "type": "number" },
+        "processedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["runId", "tenantId", "month", "status", "totalEmployees", "totalGross", "totalEmployeePf", "totalEmployerPf", "totalEmployeeEsi", "totalEmployerEsi", "totalPt", "totalOvertime", "totalRelieverPay", "totalNetPay", "processedByUid", "createdAt", "updatedAt"]
+    },
+    "SalarySlip": {
+      "title": "SalarySlip",
+      "description": "Individual monthly salary slip with earnings, statutory deductions, and net pay.",
+      "type": "object",
+      "properties": {
+        "slipId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "runId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "month": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}$", "maxLength": 7 },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "empCode": { "type": "string", "maxLength": 32 },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "designation": { "type": "string", "maxLength": 80 },
+        "siteName": { "type": "string", "maxLength": 120 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "daysPresent": { "type": "number" },
+        "overtimeHours": { "type": "number" },
+        "relieverShifts": { "type": "number" },
+        "basicEarned": { "type": "number" },
+        "hraEarned": { "type": "number" },
+        "otherAllowance": { "type": "number" },
+        "overtimePay": { "type": "number" },
+        "relieverPay": { "type": "number" },
+        "grossEarnings": { "type": "number" },
+        "pfEmployee": { "type": "number" },
+        "pfEmployer": { "type": "number" },
+        "esiEmployee": { "type": "number" },
+        "esiEmployer": { "type": "number" },
+        "ptDeduction": { "type": "number" },
+        "otherDeductions": { "type": "number" },
+        "totalDeductions": { "type": "number" },
+        "netPay": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published", "paid"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slipId", "tenantId", "runId", "month", "employeeId", "empCode", "employeeName", "daysPresent", "overtimeHours", "relieverShifts", "basicEarned", "hraEarned", "otherAllowance", "overtimePay", "relieverPay", "grossEarnings", "pfEmployee", "pfEmployer", "esiEmployee", "esiEmployer", "ptDeduction", "otherDeductions", "totalDeductions", "netPay", "status", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "SubscriptionInvoice",
+      "description": "Tenant subscription invoice for monthly or annual SaaS plans.",
+      "type": "object",
+      "properties": {
+        "invoiceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "planId": { "type": "string", "enum": ["starter", "growth", "enterprise"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "annual"] },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR"] },
+        "status": { "type": "string", "enum": ["pending", "paid", "overdue", "void"] },
+        "periodStart": { "type": "string", "maxLength": 20 },
+        "periodEnd": { "type": "string", "maxLength": 20 },
+        "paymentRef": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceId", "tenantId", "companyName", "planId", "billingCycle", "amount", "currency", "status", "periodStart", "periodEnd", "createdAt", "updatedAt"]
+    },
+    "BillingDoc": {
+      "title": "BillingDocument",
+      "description": "Tenant GST quotation, tax invoice, credit note, or debit note.",
+      "type": "object",
+      "properties": {
+        "docId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["quotation", "invoice", "credit_note", "debit_note"] },
+        "docNumber": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "clientName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "clientGstin": { "type": "string", "maxLength": 24 },
+        "siteName": { "type": "string", "maxLength": 120 },
+        "issueDate": { "type": "string", "maxLength": 20 },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "subtotal": { "type": "number" },
+        "gstRate": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "recurring": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "sent", "paid", "overdue"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["docId", "tenantId", "type", "docNumber", "clientName", "issueDate", "subtotal", "gstRate", "gstAmount", "totalAmount", "recurring", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "LeaveRequest": {
+      "title": "LeaveOrExitRequest",
+      "description": "Employee leave application or exit/resignation clearance record.",
+      "type": "object",
+      "properties": {
+        "leaveId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["leave", "exit"] },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "fromDate": { "type": "string", "maxLength": 20 },
+        "toDate": { "type": "string", "maxLength": 20 },
+        "reason": { "type": "string", "maxLength": 260 },
+        "noticeServedDays": { "type": "number" },
+        "settlementNote": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "completed"] },
+        "requestedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["leaveId", "tenantId", "type", "employeeId", "employeeName", "fromDate", "reason", "status", "requestedByUid", "createdAt", "updatedAt"]
+    },
+    "FinanceEntry": {
+      "title": "FinanceLedgerEntry",
+      "description": "Accounting ledger entry for P&L, bank, cashbook, and balance sheet.",
+      "type": "object",
+      "properties": {
+        "entryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["income", "expense", "asset", "liability"] },
+        "accountHead": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "paymentMode": { "type": "string", "enum": ["Bank", "Cash", "UPI", "Cheque"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "amount": { "type": "number" },
+        "reference": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryId", "tenantId", "category", "accountHead", "paymentMode", "date", "amount", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "PatrolCheckpoint": {
+      "title": "PatrolCheckpoint",
+      "description": "Site QR code checkpoint for smart patrolling.",
+      "type": "object",
+      "properties": {
+        "checkpointId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siteId": { "type": "string", "maxLength": 128 },
+        "siteName": { "type": "string", "maxLength": 120 },
+        "label": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "zone": { "type": "string", "maxLength": 80 },
+        "qrCodeValue": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "lastScannedAt": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["checkpointId", "tenantId", "label", "qrCodeValue", "status", "createdAt", "updatedAt"]
+    },
+    "PatrolScan": {
+      "title": "PatrolScan",
+      "description": "Guard QR patrol scan log or missed/incident alert.",
+      "type": "object",
+      "properties": {
+        "scanId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "checkpointId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "checkpointLabel": { "type": "string", "maxLength": 100 },
+        "siteName": { "type": "string", "maxLength": 120 },
+        "guardUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "guardName": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "maxLength": 12 },
+        "scanTime": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["ok", "alert"] },
+        "alertNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["scanId", "tenantId", "checkpointId", "guardUid", "guardName", "date", "scanTime", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/superAdmins/{uid}": {
+      "schema": { "$ref": "#/entities/SuperAdmin" },
+      "description": "Platform Super Admin marker docs keyed by Auth UID."
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/Plan" },
+      "description": "Global monthly/annual SaaS subscription plans."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile mapping Auth UID to tenantId and RBAC role."
+    },
+    "/tenants/{tenantId}": {
+      "schema": { "$ref": "#/entities/Tenant" },
+      "description": "Master document for each registered customer company."
+    },
+    "/tenants/{tenantId}/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/Invite" },
+      "description": "Pending and accepted team invitations scoped to a tenant."
+    },
+    "/tenants/{tenantId}/sites/{siteId}": {
+      "schema": { "$ref": "#/entities/Site" },
+      "description": "Deployment sites belonging to a tenant."
+    },
+    "/tenants/{tenantId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Employee master records and statutory wage configuration."
+    },
+    "/tenants/{tenantId}/enrollments/{employeeId}": {
+      "schema": { "$ref": "#/entities/Enrollment" },
+      "description": "Isolated Employee Enrollment Form KYC, bank, declaration, and verification flags."
+    },
+    "/tenants/{tenantId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "GPS attendance check-ins, check-outs, overtime, and reliever shifts."
+    },
+    "/tenants/{tenantId}/payrollRuns/{runId}": {
+      "schema": { "$ref": "#/entities/PayrollRun" },
+      "description": "Monthly payroll summary runs per tenant."
+    },
+    "/tenants/{tenantId}/salarySlips/{slipId}": {
+      "schema": { "$ref": "#/entities/SalarySlip" },
+      "description": "Individual monthly employee salary slips."
+    },
+    "/tenants/{tenantId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Monthly and annual SaaS subscription invoices per tenant."
+    },
+    "/tenants/{tenantId}/billingDocs/{docId}": {
+      "schema": { "$ref": "#/entities/BillingDoc" },
+      "description": "Client GST quotations, tax invoices, credit and debit notes."
+    },
+    "/tenants/{tenantId}/leaveRequests/{leaveId}": {
+      "schema": { "$ref": "#/entities/LeaveRequest" },
+      "description": "Employee leave requests and exit/settlement clearances."
+    },
+    "/tenants/{tenantId}/financeEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/FinanceEntry" },
+      "description": "Tenant accounting ledgers, bank/cashbook, P&L, and balance sheet entries."
+    },
+    "/tenants/{tenantId}/patrolCheckpoints/{checkpointId}": {
+      "schema": { "$ref": "#/entities/PatrolCheckpoint" },
+      "description": "QR patrolling checkpoints per deployment site."
+    },
+    "/tenants/{tenantId}/patrolScans/{scanId}": {
+      "schema": { "$ref": "#/entities/PatrolScan" },
+      "description": "Guard QR patrol scan history and incident alerts."
+    }
+  }
+}

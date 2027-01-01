@@ -1,0 +1,967 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Core Helper Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptNum(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isNum(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isBool(val) {
+      return val is bool;
+    }
+
+    function isValidEmail(val) {
+      return isStr(val, 3, 160) && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    // Verified bootstrapped Super Admin OR explicit marker document
+    function isSuperAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'qforceindiaprivatelimited@gmail.com' ||
+        exists(/databases/$(database)/documents/superAdmins/$(request.auth.uid))
+      );
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(userDocPath());
+    }
+
+    function userProfile() {
+      return get(userDocPath()).data;
+    }
+
+    function isActiveUser() {
+      return hasUserProfile() && userProfile().status == 'active';
+    }
+
+    function isTenantMember(tenantId) {
+      return isVerified() && isActiveUser() && userProfile().tenantId == tenantId;
+    }
+
+    function isTenantRole(tenantId, roles) {
+      return isTenantMember(tenantId) && userProfile().role in roles;
+    }
+
+    function isTenantAdmin(tenantId) {
+      return isTenantRole(tenantId, ['admin']);
+    }
+
+    function isTenantAdminOrHR(tenantId) {
+      return isTenantRole(tenantId, ['admin', 'hr']);
+    }
+
+    // ---------- Entity Validation Blueprints (No existing()/diff() inside) ----------
+    function isValidSuperAdmin(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
+        data.uid == uid &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPlan(data, planId) {
+      return data.keys().hasAll(['planId', 'name', 'monthlyPrice', 'annualPrice', 'employeeLimit', 'siteLimit', 'active', 'updatedAt']) &&
+        data.keys().hasOnly(['planId', 'name', 'description', 'monthlyPrice', 'annualPrice', 'employeeLimit', 'siteLimit', 'features', 'active', 'updatedAt']) &&
+        data.planId == planId &&
+        data.planId in ['starter', 'growth', 'enterprise'] &&
+        isStr(data.name, 2, 60) &&
+        isOptStr(data, 'description', 240) &&
+        isNum(data.monthlyPrice, 0, 10000000) &&
+        isNum(data.annualPrice, 0, 100000000) &&
+        isNum(data.employeeLimit, 1, 1000000) &&
+        isNum(data.siteLimit, 1, 100000) &&
+        (!('features' in data) || (data.features is list && data.features.size() <= 12 && (data.features.size() == 0 || (data.features[0] is string && data.features[0].size() <= 120)))) &&
+        isBool(data.active) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'tenantId', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'phone', 'tenantId', 'role', 'employeeId', 'inviteId', 'status', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        isStr(data.displayName, 1, 100) &&
+        isOptStr(data, 'phone', 24) &&
+        isValidId(data.tenantId) &&
+        data.role in ['admin', 'hr', 'accountant', 'supervisor', 'employee'] &&
+        isOptStr(data, 'employeeId', 128) &&
+        isOptStr(data, 'inviteId', 128) &&
+        data.status in ['active', 'suspended'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTenant(data, tenantId) {
+      return data.keys().hasAll(['tenantId', 'companyName', 'ownerUid', 'ownerEmail', 'city', 'state', 'employeeLimit', 'planId', 'billingCycle', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['tenantId', 'companyName', 'ownerUid', 'ownerEmail', 'phone', 'city', 'state', 'address', 'psaraLicense', 'gstNumber', 'pfCode', 'esiCode', 'employeeLimit', 'planId', 'billingCycle', 'status', 'subscriptionEnd', 'createdAt', 'updatedAt']) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isStr(data.companyName, 2, 120) &&
+        isValidId(data.ownerUid) &&
+        isValidEmail(data.ownerEmail) &&
+        isOptStr(data, 'phone', 24) &&
+        isStr(data.city, 2, 80) &&
+        isStr(data.state, 2, 80) &&
+        isOptStr(data, 'address', 260) &&
+        isOptStr(data, 'psaraLicense', 80) &&
+        isOptStr(data, 'gstNumber', 24) &&
+        isOptStr(data, 'pfCode', 40) &&
+        isOptStr(data, 'esiCode', 40) &&
+        isNum(data.employeeLimit, 1, 1000000) &&
+        data.planId in ['starter', 'growth', 'enterprise'] &&
+        data.billingCycle in ['monthly', 'annual'] &&
+        data.status in ['trial', 'active', 'past_due', 'suspended'] &&
+        isOptStr(data, 'subscriptionEnd', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvite(data, tenantId, inviteId) {
+      return data.keys().hasAll(['inviteId', 'tenantId', 'companyName', 'email', 'role', 'status', 'invitedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['inviteId', 'tenantId', 'companyName', 'email', 'role', 'employeeId', 'status', 'invitedByUid', 'acceptedByUid', 'createdAt', 'updatedAt']) &&
+        data.inviteId == inviteId &&
+        isValidId(data.inviteId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isStr(data.companyName, 2, 120) &&
+        isValidEmail(data.email) &&
+        data.role in ['admin', 'hr', 'accountant', 'supervisor', 'employee'] &&
+        isOptStr(data, 'employeeId', 128) &&
+        data.status in ['pending', 'accepted', 'revoked'] &&
+        isValidId(data.invitedByUid) &&
+        isOptStr(data, 'acceptedByUid', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSite(data, tenantId, siteId) {
+      return data.keys().hasAll(['siteId', 'tenantId', 'name', 'clientName', 'city', 'shiftPattern', 'headcount', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['siteId', 'tenantId', 'name', 'clientName', 'city', 'address', 'shiftPattern', 'geoLat', 'geoLng', 'geofenceMeters', 'headcount', 'status', 'createdAt', 'updatedAt']) &&
+        data.siteId == siteId &&
+        isValidId(data.siteId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isStr(data.name, 2, 120) &&
+        isStr(data.clientName, 2, 120) &&
+        isStr(data.city, 2, 80) &&
+        isOptStr(data, 'address', 240) &&
+        isStr(data.shiftPattern, 1, 60) &&
+        isOptNum(data, 'geoLat', -90, 90) &&
+        isOptNum(data, 'geoLng', -180, 180) &&
+        isOptNum(data, 'geofenceMeters', 10, 50000) &&
+        isNum(data.headcount, 0, 50000) &&
+        data.status in ['active', 'inactive'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isValidEmployee(data, tenantId, employeeId) {
+      return data.keys().hasAll(['employeeId', 'tenantId', 'empCode', 'fullName', 'designation', 'department', 'monthlyBasic', 'monthlyHra', 'monthlyOtherAllowance', 'pfApplicable', 'esiApplicable', 'ptApplicable', 'overtimeHourlyRate', 'relieverDailyRate', 'status', 'joinedDate', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['employeeId', 'tenantId', 'userId', 'empCode', 'fullName', 'phone', 'email', 'designation', 'department', 'siteId', 'siteName', 'monthlyBasic', 'monthlyHra', 'monthlyOtherAllowance', 'pfApplicable', 'esiApplicable', 'ptApplicable', 'overtimeHourlyRate', 'relieverDailyRate', 'uanNumber', 'esiNumber', 'bankLast4', 'status', 'joinedDate', 'uniqueCardId', 'createdAt', 'updatedAt']) &&
+        data.employeeId == employeeId &&
+        isValidId(data.employeeId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isOptStr(data, 'userId', 128) &&
+        isStr(data.empCode, 2, 32) &&
+        isStr(data.fullName, 2, 100) &&
+        isOptStr(data, 'phone', 24) &&
+        isOptStr(data, 'email', 160) &&
+        isStr(data.designation, 2, 80) &&
+        data.department in ['Security', 'Facility', 'Technical', 'Operations', 'Admin'] &&
+        isOptStr(data, 'siteId', 128) &&
+        isOptStr(data, 'siteName', 120) &&
+        isNum(data.monthlyBasic, 0, 5000000) &&
+        isNum(data.monthlyHra, 0, 5000000) &&
+        isNum(data.monthlyOtherAllowance, 0, 5000000) &&
+        isBool(data.pfApplicable) &&
+        isBool(data.esiApplicable) &&
+        isBool(data.ptApplicable) &&
+        isNum(data.overtimeHourlyRate, 0, 100000) &&
+        isNum(data.relieverDailyRate, 0, 100000) &&
+        isOptStr(data, 'uanNumber', 24) &&
+        isOptStr(data, 'esiNumber', 24) &&
+        isOptStr(data, 'bankLast4', 8) &&
+        data.status in ['active', 'inactive', 'on_leave'] &&
+        isStr(data.joinedDate, 4, 20) &&
+        isOptStr(data, 'uniqueCardId', 48) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEnrollment(data, tenantId, employeeId) {
+      return data.keys().hasAll(['employeeId', 'tenantId', 'uniqueCardId', 'fullNameAsPerAadhaar', 'mobile', 'designation', 'monthlySalary', 'termsAccepted', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['employeeId', 'tenantId', 'uniqueCardId', 'fullNameAsPerAadhaar', 'dob', 'parentName', 'mobile', 'email', 'designation', 'monthlySalary', 'aadhaarNumber', 'panNumber', 'pvcDetails', 'presentAddress', 'permanentAddress', 'emergencyContactName', 'emergencyContactNumber', 'previousCompanyRef', 'education', 'bankName', 'accountNumber', 'ifscCode', 'uanNumber', 'esicNumber', 'hasPassPhoto', 'hasAadhaarFront', 'hasAadhaarBack', 'hasPanPhoto', 'hasPvcPhoto', 'hasBankCheque', 'hasEmployeeSignature', 'termsAccepted', 'termsAcceptedDate', 'createdAt', 'updatedAt']) &&
+        data.employeeId == employeeId &&
+        isValidId(data.employeeId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isStr(data.uniqueCardId, 3, 48) &&
+        isStr(data.fullNameAsPerAadhaar, 2, 120) &&
+        isOptStr(data, 'dob', 20) &&
+        isOptStr(data, 'parentName', 120) &&
+        isStr(data.mobile, 4, 24) &&
+        isOptStr(data, 'email', 160) &&
+        isStr(data.designation, 2, 80) &&
+        isNum(data.monthlySalary, 0, 10000000) &&
+        isOptStr(data, 'aadhaarNumber', 20) &&
+        isOptStr(data, 'panNumber', 20) &&
+        isOptStr(data, 'pvcDetails', 120) &&
+        isOptStr(data, 'presentAddress', 300) &&
+        isOptStr(data, 'permanentAddress', 300) &&
+        isOptStr(data, 'emergencyContactName', 100) &&
+        isOptStr(data, 'emergencyContactNumber', 24) &&
+        isOptStr(data, 'previousCompanyRef', 240) &&
+        isOptStr(data, 'education', 120) &&
+        isOptStr(data, 'bankName', 100) &&
+        isOptStr(data, 'accountNumber', 40) &&
+        isOptStr(data, 'ifscCode', 20) &&
+        isOptStr(data, 'uanNumber', 24) &&
+        isOptStr(data, 'esicNumber', 24) &&
+        isOptBool(data, 'hasPassPhoto') &&
+        isOptBool(data, 'hasAadhaarFront') &&
+        isOptBool(data, 'hasAadhaarBack') &&
+        isOptBool(data, 'hasPanPhoto') &&
+        isOptBool(data, 'hasPvcPhoto') &&
+        isOptBool(data, 'hasBankCheque') &&
+        isOptBool(data, 'hasEmployeeSignature') &&
+        data.termsAccepted == true &&
+        isOptStr(data, 'termsAcceptedDate', 32) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttendance(data, tenantId, attendanceId) {
+      return data.keys().hasAll(['attendanceId', 'tenantId', 'employeeId', 'employeeName', 'userId', 'date', 'shift', 'status', 'checkInTime', 'overtimeHours', 'isReliever', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['attendanceId', 'tenantId', 'employeeId', 'employeeName', 'userId', 'siteId', 'siteName', 'date', 'shift', 'status', 'checkInTime', 'checkOutTime', 'checkInLat', 'checkInLng', 'checkOutLat', 'checkOutLng', 'overtimeHours', 'isReliever', 'notes', 'verifiedByUid', 'createdAt', 'updatedAt']) &&
+        data.attendanceId == attendanceId &&
+        isValidId(data.attendanceId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isValidId(data.employeeId) &&
+        isStr(data.employeeName, 1, 100) &&
+        isValidId(data.userId) &&
+        isOptStr(data, 'siteId', 128) &&
+        isOptStr(data, 'siteName', 120) &&
+        isStr(data.date, 10, 10) &&
+        data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.shift in ['Day', 'Night', 'General'] &&
+        data.status in ['present', 'half_day', 'absent', 'reliever'] &&
+        isStr(data.checkInTime, 1, 40) &&
+        isOptStr(data, 'checkOutTime', 40) &&
+        isOptNum(data, 'checkInLat', -90, 90) &&
+        isOptNum(data, 'checkInLng', -180, 180) &&
+        isOptNum(data, 'checkOutLat', -90, 90) &&
+        isOptNum(data, 'checkOutLng', -180, 180) &&
+        isNum(data.overtimeHours, 0, 24) &&
+        isBool(data.isReliever) &&
+        isOptStr(data, 'notes', 240) &&
+        isOptStr(data, 'verifiedByUid', 128) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPayrollRun(data, tenantId, runId) {
+      return data.keys().hasAll(['runId', 'tenantId', 'month', 'status', 'totalEmployees', 'totalGross', 'totalEmployeePf', 'totalEmployerPf', 'totalEmployeeEsi', 'totalEmployerEsi', 'totalPt', 'totalOvertime', 'totalRelieverPay', 'totalNetPay', 'processedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['runId', 'tenantId', 'month', 'status', 'totalEmployees', 'totalGross', 'totalEmployeePf', 'totalEmployerPf', 'totalEmployeeEsi', 'totalEmployerEsi', 'totalPt', 'totalOvertime', 'totalRelieverPay', 'totalNetPay', 'processedByUid', 'createdAt', 'updatedAt']) &&
+        data.runId == runId &&
+        isValidId(data.runId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isStr(data.month, 7, 7) &&
+        data.month.matches('^[0-9]{4}-[0-9]{2}$') &&
+        data.status in ['draft', 'processed', 'locked'] &&
+        isNum(data.totalEmployees, 0, 100000) &&
+        isNum(data.totalGross, 0, 1000000000) &&
+        isNum(data.totalEmployeePf, 0, 1000000000) &&
+        isNum(data.totalEmployerPf, 0, 1000000000) &&
+        isNum(data.totalEmployeeEsi, 0, 1000000000) &&
+        isNum(data.totalEmployerEsi, 0, 1000000000) &&
+        isNum(data.totalPt, 0, 1000000000) &&
+        isNum(data.totalOvertime, 0, 1000000000) &&
+        isNum(data.totalRelieverPay, 0, 1000000000) &&
+        isNum(data.totalNetPay, 0, 1000000000) &&
+        isValidId(data.processedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSalarySlip(data, tenantId, slipId) {
+      return data.keys().hasAll(['slipId', 'tenantId', 'runId', 'month', 'employeeId', 'empCode', 'employeeName', 'daysPresent', 'overtimeHours', 'relieverShifts', 'basicEarned', 'hraEarned', 'otherAllowance', 'overtimePay', 'relieverPay', 'grossEarnings', 'pfEmployee', 'pfEmployer', 'esiEmployee', 'esiEmployer', 'ptDeduction', 'otherDeductions', 'totalDeductions', 'netPay', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['slipId', 'tenantId', 'runId', 'month', 'employeeId', 'empCode', 'employeeName', 'designation', 'siteName', 'userId', 'daysPresent', 'overtimeHours', 'relieverShifts', 'basicEarned', 'hraEarned', 'otherAllowance', 'overtimePay', 'relieverPay', 'grossEarnings', 'pfEmployee', 'pfEmployer', 'esiEmployee', 'esiEmployer', 'ptDeduction', 'otherDeductions', 'totalDeductions', 'netPay', 'status', 'createdAt', 'updatedAt']) &&
+        data.slipId == slipId &&
+        isValidId(data.slipId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isValidId(data.runId) &&
+        isStr(data.month, 7, 7) &&
+        data.month.matches('^[0-9]{4}-[0-9]{2}$') &&
+        isValidId(data.employeeId) &&
+        isStr(data.empCode, 1, 32) &&
+        isStr(data.employeeName, 1, 100) &&
+        isOptStr(data, 'designation', 80) &&
+        isOptStr(data, 'siteName', 120) &&
+        isOptStr(data, 'userId', 128) &&
+        isNum(data.daysPresent, 0, 31) &&
+        isNum(data.overtimeHours, 0, 400) &&
+        isNum(data.relieverShifts, 0, 62) &&
+        isNum(data.basicEarned, 0, 5000000) &&
+        isNum(data.hraEarned, 0, 5000000) &&
+        isNum(data.otherAllowance, 0, 5000000) &&
+        isNum(data.overtimePay, 0, 5000000) &&
+        isNum(data.relieverPay, 0, 5000000) &&
+        isNum(data.grossEarnings, 0, 10000000) &&
+        isNum(data.pfEmployee, 0, 1000000) &&
+        isNum(data.pfEmployer, 0, 1000000) &&
+        isNum(data.esiEmployee, 0, 1000000) &&
+        isNum(data.esiEmployer, 0, 1000000) &&
+        isNum(data.ptDeduction, 0, 100000) &&
+        isNum(data.otherDeductions, 0, 5000000) &&
+        isNum(data.totalDeductions, 0, 5000000) &&
+        isNum(data.netPay, 0, 10000000) &&
+        data.status in ['draft', 'published', 'paid'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data, tenantId, invoiceId) {
+      return data.keys().hasAll(['invoiceId', 'tenantId', 'companyName', 'planId', 'billingCycle', 'amount', 'currency', 'status', 'periodStart', 'periodEnd', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['invoiceId', 'tenantId', 'companyName', 'planId', 'billingCycle', 'amount', 'currency', 'status', 'periodStart', 'periodEnd', 'paymentRef', 'createdAt', 'updatedAt']) &&
+        data.invoiceId == invoiceId &&
+        isValidId(data.invoiceId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isStr(data.companyName, 2, 120) &&
+        data.planId in ['starter', 'growth', 'enterprise'] &&
+        data.billingCycle in ['monthly', 'annual'] &&
+        isNum(data.amount, 0, 100000000) &&
+        data.currency == 'INR' &&
+        data.status in ['pending', 'paid', 'overdue', 'void'] &&
+        isStr(data.periodStart, 4, 20) &&
+        isStr(data.periodEnd, 4, 20) &&
+        isOptStr(data, 'paymentRef', 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBillingDoc(data, tenantId, docId) {
+      return data.keys().hasAll(['docId', 'tenantId', 'type', 'docNumber', 'clientName', 'issueDate', 'subtotal', 'gstRate', 'gstAmount', 'totalAmount', 'recurring', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['docId', 'tenantId', 'type', 'docNumber', 'clientName', 'clientGstin', 'siteName', 'issueDate', 'dueDate', 'subtotal', 'gstRate', 'gstAmount', 'totalAmount', 'recurring', 'status', 'notes', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.docId == docId &&
+        isValidId(data.docId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        data.type in ['quotation', 'invoice', 'credit_note', 'debit_note'] &&
+        isStr(data.docNumber, 2, 40) &&
+        isStr(data.clientName, 2, 120) &&
+        isOptStr(data, 'clientGstin', 24) &&
+        isOptStr(data, 'siteName', 120) &&
+        isStr(data.issueDate, 4, 20) &&
+        isOptStr(data, 'dueDate', 20) &&
+        isNum(data.subtotal, 0, 1000000000) &&
+        isNum(data.gstRate, 0, 28) &&
+        isNum(data.gstAmount, 0, 1000000000) &&
+        isNum(data.totalAmount, 0, 1000000000) &&
+        isBool(data.recurring) &&
+        data.status in ['draft', 'sent', 'paid', 'overdue'] &&
+        isOptStr(data, 'notes', 300) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLeaveRequest(data, tenantId, leaveId) {
+      return data.keys().hasAll(['leaveId', 'tenantId', 'type', 'employeeId', 'employeeName', 'fromDate', 'reason', 'status', 'requestedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['leaveId', 'tenantId', 'type', 'employeeId', 'employeeName', 'fromDate', 'toDate', 'reason', 'noticeServedDays', 'settlementNote', 'status', 'requestedByUid', 'createdAt', 'updatedAt']) &&
+        data.leaveId == leaveId &&
+        isValidId(data.leaveId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        data.type in ['leave', 'exit'] &&
+        isValidId(data.employeeId) &&
+        isStr(data.employeeName, 1, 100) &&
+        isStr(data.fromDate, 4, 20) &&
+        isOptStr(data, 'toDate', 20) &&
+        isStr(data.reason, 2, 260) &&
+        isOptNum(data, 'noticeServedDays', 0, 365) &&
+        isOptStr(data, 'settlementNote', 240) &&
+        data.status in ['pending', 'approved', 'rejected', 'completed'] &&
+        isValidId(data.requestedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFinanceEntry(data, tenantId, entryId) {
+      return data.keys().hasAll(['entryId', 'tenantId', 'category', 'accountHead', 'paymentMode', 'date', 'amount', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['entryId', 'tenantId', 'category', 'accountHead', 'paymentMode', 'date', 'amount', 'reference', 'description', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.entryId == entryId &&
+        isValidId(data.entryId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        data.category in ['income', 'expense', 'asset', 'liability'] &&
+        isStr(data.accountHead, 2, 80) &&
+        data.paymentMode in ['Bank', 'Cash', 'UPI', 'Cheque'] &&
+        isStr(data.date, 4, 20) &&
+        isNum(data.amount, 0, 1000000000) &&
+        isOptStr(data, 'reference', 80) &&
+        isOptStr(data, 'description', 240) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPatrolCheckpoint(data, tenantId, checkpointId) {
+      return data.keys().hasAll(['checkpointId', 'tenantId', 'label', 'qrCodeValue', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['checkpointId', 'tenantId', 'siteId', 'siteName', 'label', 'zone', 'qrCodeValue', 'status', 'lastScannedAt', 'createdAt', 'updatedAt']) &&
+        data.checkpointId == checkpointId &&
+        isValidId(data.checkpointId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isOptStr(data, 'siteId', 128) &&
+        isOptStr(data, 'siteName', 120) &&
+        isStr(data.label, 2, 100) &&
+        isOptStr(data, 'zone', 80) &&
+        isStr(data.qrCodeValue, 4, 120) &&
+        data.status in ['active', 'inactive'] &&
+        isOptStr(data, 'lastScannedAt', 40) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPatrolScan(data, tenantId, scanId) {
+      return data.keys().hasAll(['scanId', 'tenantId', 'checkpointId', 'guardUid', 'guardName', 'date', 'scanTime', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['scanId', 'tenantId', 'checkpointId', 'checkpointLabel', 'siteName', 'guardUid', 'guardName', 'date', 'scanTime', 'status', 'alertNote', 'createdAt', 'updatedAt']) &&
+        data.scanId == scanId &&
+        isValidId(data.scanId) &&
+        data.tenantId == tenantId &&
+        isValidId(data.tenantId) &&
+        isValidId(data.checkpointId) &&
+        isOptStr(data, 'checkpointLabel', 100) &&
+        isOptStr(data, 'siteName', 120) &&
+        isValidId(data.guardUid) &&
+        isStr(data.guardName, 1, 100) &&
+        isStr(data.date, 4, 12) &&
+        isStr(data.scanTime, 1, 40) &&
+        data.status in ['ok', 'alert'] &&
+        isOptStr(data, 'alertNote', 240) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------- collectionGroup invites discovery (verified email only) ----------
+    match /{path=**}/invites/{inviteId} {
+      allow list: if isVerified() && (
+        isSuperAdmin() ||
+        resource.data.email == request.auth.token.email
+      );
+    }
+
+    // ---------- /superAdmins/{uid} ----------
+    match /superAdmins/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create: if isSuperAdmin() && isValidId(uid) && isValidSuperAdmin(incoming(), uid) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isSuperAdmin() && isValidId(uid);
+    }
+
+    // ---------- /plans/{planId} ----------
+    match /plans/{planId} {
+      allow get: if isSignedIn() && isValidId(planId);
+      allow list: if isSignedIn() && resource.data.active == true;
+      allow create: if isSuperAdmin() && isValidId(planId) && isValidPlan(incoming(), planId) && incoming().updatedAt == request.time;
+      allow update: if isSuperAdmin() && isValidId(planId) && isValidPlan(incoming(), planId) && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'monthlyPrice', 'annualPrice', 'employeeLimit', 'siteLimit', 'features', 'active', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidId(planId);
+    }
+
+    // ---------- /users/{uid} ----------
+    match /users/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (
+        request.auth.uid == uid ||
+        isSuperAdmin() ||
+        isTenantAdminOrHR(existing().tenantId)
+      );
+      allow list: if isVerified() && (
+        isSuperAdmin() ||
+        resource.data.uid == request.auth.uid ||
+        (hasUserProfile() && userProfile().status == 'active' && userProfile().role in ['admin', 'hr', 'accountant', 'supervisor'] && resource.data.tenantId == userProfile().tenantId)
+      );
+      allow create: if isVerified() && isValidId(uid) && isValidUserProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().status == 'active' && (
+          // Path A: Atomic company registration as owner admin
+          (incoming().role == 'admin' &&
+            existsAfter(/databases/$(database)/documents/tenants/$(incoming().tenantId)) &&
+            getAfter(/databases/$(database)/documents/tenants/$(incoming().tenantId)).data.ownerUid == request.auth.uid &&
+            getAfter(/databases/$(database)/documents/tenants/$(incoming().tenantId)).data.status == 'trial') ||
+          // Path B: Super Admin bootstrapping a user profile
+          isSuperAdmin() ||
+          // Path C: Atomic invite acceptance matching verified email, tenant, and role
+          (('inviteId' in incoming()) &&
+            isValidId(incoming().inviteId) &&
+            exists(/databases/$(database)/documents/tenants/$(incoming().tenantId)/invites/$(incoming().inviteId)) &&
+            get(/databases/$(database)/documents/tenants/$(incoming().tenantId)/invites/$(incoming().inviteId)).data.email == request.auth.token.email &&
+            get(/databases/$(database)/documents/tenants/$(incoming().tenantId)/invites/$(incoming().inviteId)).data.status == 'pending' &&
+            get(/databases/$(database)/documents/tenants/$(incoming().tenantId)/invites/$(incoming().inviteId)).data.tenantId == incoming().tenantId &&
+            get(/databases/$(database)/documents/tenants/$(incoming().tenantId)/invites/$(incoming().inviteId)).data.role == incoming().role &&
+            getAfter(/databases/$(database)/documents/tenants/$(incoming().tenantId)/invites/$(incoming().inviteId)).data.status == 'accepted' &&
+            getAfter(/databases/$(database)/documents/tenants/$(incoming().tenantId)/invites/$(incoming().inviteId)).data.acceptedByUid == request.auth.uid)
+        );
+      allow update: if isVerified() && isValidId(uid) && isValidUserProfile(incoming(), uid) &&
+        incoming().updatedAt == request.time &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt && (
+          isSuperAdmin() ||
+          // Self can only update basic contact info
+          (request.auth.uid == uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'updatedAt'])) ||
+          // Tenant admin can manage roles/status strictly within same tenant
+          (isTenantAdmin(existing().tenantId) &&
+            incoming().tenantId == existing().tenantId &&
+            uid != request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['role', 'employeeId', 'phone', 'status', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin() && isValidId(uid);
+    }
+
+    // ---------- /tenants/{tenantId} ----------
+    match /tenants/{tenantId} {
+      allow get: if isVerified() && isValidId(tenantId) && (isSuperAdmin() || isTenantMember(tenantId));
+      allow list: if isVerified() && (isSuperAdmin() || resource.data.ownerUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(tenantId) && isValidTenant(incoming(), tenantId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().ownerEmail == request.auth.token.email &&
+        incoming().status == 'trial' &&
+        existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.tenantId == tenantId;
+      allow update: if isVerified() && isValidId(tenantId) && isValidTenant(incoming(), tenantId) &&
+        incoming().updatedAt == request.time &&
+        incoming().tenantId == existing().tenantId &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().ownerEmail == existing().ownerEmail &&
+        incoming().createdAt == existing().createdAt && (
+          isSuperAdmin() ||
+          (isTenantAdmin(tenantId) &&
+            existing().status != 'suspended' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'phone', 'city', 'state', 'address', 'psaraLicense', 'gstNumber', 'pfCode', 'esiCode', 'planId', 'billingCycle', 'updatedAt']))
+        );
+      allow delete: if isSuperAdmin() && isValidId(tenantId);
+
+      // ---------- /tenants/{tenantId}/invites/{inviteId} ----------
+      match /invites/{inviteId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(inviteId) && (
+          isSuperAdmin() ||
+          isTenantAdminOrHR(tenantId) ||
+          (existing().email == request.auth.token.email && existing().status == 'pending')
+        );
+        allow list: if isVerified() && (
+          isSuperAdmin() ||
+          isTenantAdminOrHR(tenantId) ||
+          resource.data.email == request.auth.token.email
+        );
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(inviteId) &&
+          isValidInvite(incoming(), tenantId, inviteId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().invitedByUid == request.auth.uid &&
+          incoming().status == 'pending' &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(inviteId) &&
+          isValidInvite(incoming(), tenantId, inviteId) &&
+          incoming().updatedAt == request.time &&
+          incoming().inviteId == existing().inviteId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().email == existing().email &&
+          incoming().invitedByUid == existing().invitedByUid &&
+          incoming().createdAt == existing().createdAt && (
+            isSuperAdmin() ||
+            (isTenantAdminOrHR(tenantId) && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'employeeId', 'status', 'updatedAt'])) ||
+            (existing().status == 'pending' && existing().email == request.auth.token.email && incoming().status == 'accepted' && incoming().acceptedByUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedByUid', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(inviteId) && (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+      }
+
+      // ---------- /tenants/{tenantId}/sites/{siteId} ----------
+      match /sites/{siteId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(siteId) && (isSuperAdmin() || isTenantMember(tenantId));
+        allow list: if isVerified() && (isSuperAdmin() || (isTenantMember(tenantId) && resource.data.tenantId == tenantId));
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(siteId) &&
+          isValidSite(incoming(), tenantId, siteId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'hr', 'supervisor']));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(siteId) &&
+          isValidSite(incoming(), tenantId, siteId) &&
+          incoming().updatedAt == request.time &&
+          incoming().siteId == existing().siteId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().createdAt == existing().createdAt &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'hr', 'supervisor'])) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'clientName', 'city', 'address', 'shiftPattern', 'geoLat', 'geoLng', 'geofenceMeters', 'headcount', 'status', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(siteId) && (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+      }
+
+      // ---------- /tenants/{tenantId}/employees/{employeeId} ----------
+      match /employees/{employeeId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(employeeId) && (
+          isSuperAdmin() ||
+          isTenantRole(tenantId, ['admin', 'hr', 'accountant', 'supervisor']) ||
+          (isTenantMember(tenantId) && existing().userId == request.auth.uid)
+        );
+        allow list: if isVerified() && (
+          isSuperAdmin() ||
+          (isTenantRole(tenantId, ['admin', 'hr', 'accountant', 'supervisor']) && resource.data.tenantId == tenantId) ||
+          (isTenantMember(tenantId) && resource.data.userId == request.auth.uid)
+        );
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(employeeId) &&
+          isValidEmployee(incoming(), tenantId, employeeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(employeeId) &&
+          isValidEmployee(incoming(), tenantId, employeeId) &&
+          incoming().updatedAt == request.time &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().createdAt == existing().createdAt && (
+            isSuperAdmin() ||
+            (isTenantAdminOrHR(tenantId) && incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'empCode', 'fullName', 'phone', 'email', 'designation', 'department', 'siteId', 'siteName', 'monthlyBasic', 'monthlyHra', 'monthlyOtherAllowance', 'pfApplicable', 'esiApplicable', 'ptApplicable', 'overtimeHourlyRate', 'relieverDailyRate', 'uanNumber', 'esiNumber', 'bankLast4', 'status', 'joinedDate', 'uniqueCardId', 'updatedAt'])) ||
+            (isTenantRole(tenantId, ['accountant']) && incoming().diff(existing()).affectedKeys().hasOnly(['monthlyBasic', 'monthlyHra', 'monthlyOtherAllowance', 'pfApplicable', 'esiApplicable', 'ptApplicable', 'overtimeHourlyRate', 'relieverDailyRate', 'uanNumber', 'esiNumber', 'bankLast4', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(employeeId) && (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+      }
+
+      // ---------- /tenants/{tenantId}/enrollments/{employeeId} ----------
+      match /enrollments/{employeeId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(employeeId) && (
+          isSuperAdmin() ||
+          isTenantAdminOrHR(tenantId)
+        );
+        allow list: if isVerified() && (
+          isSuperAdmin() ||
+          (isTenantAdminOrHR(tenantId) && resource.data.tenantId == tenantId)
+        );
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(employeeId) &&
+          isValidEnrollment(incoming(), tenantId, employeeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(employeeId) &&
+          isValidEnrollment(incoming(), tenantId, employeeId) &&
+          incoming().updatedAt == request.time &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().uniqueCardId == existing().uniqueCardId &&
+          incoming().createdAt == existing().createdAt &&
+          (isSuperAdmin() || isTenantAdminOrHR(tenantId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullNameAsPerAadhaar', 'dob', 'parentName', 'mobile', 'email', 'designation', 'monthlySalary', 'aadhaarNumber', 'panNumber', 'pvcDetails', 'presentAddress', 'permanentAddress', 'emergencyContactName', 'emergencyContactNumber', 'previousCompanyRef', 'education', 'bankName', 'accountNumber', 'ifscCode', 'uanNumber', 'esicNumber', 'hasPassPhoto', 'hasAadhaarFront', 'hasAadhaarBack', 'hasPanPhoto', 'hasPvcPhoto', 'hasBankCheque', 'hasEmployeeSignature', 'termsAccepted', 'termsAcceptedDate', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(employeeId) && (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+      }
+
+      // ---------- /tenants/{tenantId}/attendance/{attendanceId} ----------
+      match /attendance/{attendanceId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(attendanceId) && (
+          isSuperAdmin() ||
+          isTenantRole(tenantId, ['admin', 'hr', 'accountant', 'supervisor']) ||
+          (isTenantMember(tenantId) && existing().userId == request.auth.uid)
+        );
+        allow list: if isVerified() && (
+          isSuperAdmin() ||
+          (isTenantRole(tenantId, ['admin', 'hr', 'accountant', 'supervisor']) && resource.data.tenantId == tenantId) ||
+          (isTenantMember(tenantId) && resource.data.userId == request.auth.uid)
+        );
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(attendanceId) &&
+          isValidAttendance(incoming(), tenantId, attendanceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) && (
+            isSuperAdmin() ||
+            isTenantRole(tenantId, ['admin', 'hr', 'supervisor']) ||
+            (isTenantMember(tenantId) && incoming().userId == request.auth.uid)
+          );
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(attendanceId) &&
+          isValidAttendance(incoming(), tenantId, attendanceId) &&
+          incoming().updatedAt == request.time &&
+          incoming().attendanceId == existing().attendanceId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt && (
+            isSuperAdmin() ||
+            (isTenantRole(tenantId, ['admin', 'hr', 'supervisor']) && incoming().diff(existing()).affectedKeys().hasOnly(['siteId', 'siteName', 'shift', 'status', 'checkInTime', 'checkOutTime', 'checkInLat', 'checkInLng', 'checkOutLat', 'checkOutLng', 'overtimeHours', 'isReliever', 'notes', 'verifiedByUid', 'updatedAt'])) ||
+            (isTenantMember(tenantId) && existing().userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'checkOutLat', 'checkOutLng', 'overtimeHours', 'notes', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(attendanceId) && (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+      }
+
+      // ---------- /tenants/{tenantId}/payrollRuns/{runId} ----------
+      match /payrollRuns/{runId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(runId) && (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'hr', 'accountant']));
+        allow list: if isVerified() && (isSuperAdmin() || (isTenantRole(tenantId, ['admin', 'hr', 'accountant']) && resource.data.tenantId == tenantId));
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(runId) &&
+          isValidPayrollRun(incoming(), tenantId, runId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().processedByUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant']));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(runId) &&
+          isValidPayrollRun(incoming(), tenantId, runId) &&
+          incoming().updatedAt == request.time &&
+          incoming().runId == existing().runId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().month == existing().month &&
+          incoming().createdAt == existing().createdAt && (
+            isSuperAdmin() ||
+            (existing().status != 'locked' &&
+              isTenantRole(tenantId, ['admin', 'accountant']) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'totalEmployees', 'totalGross', 'totalEmployeePf', 'totalEmployerPf', 'totalEmployeeEsi', 'totalEmployerEsi', 'totalPt', 'totalOvertime', 'totalRelieverPay', 'totalNetPay', 'processedByUid', 'updatedAt']))
+          );
+        allow delete: if isSuperAdmin() && isValidId(tenantId) && isValidId(runId);
+      }
+
+      // ---------- /tenants/{tenantId}/salarySlips/{slipId} ----------
+      match /salarySlips/{slipId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(slipId) && (
+          isSuperAdmin() ||
+          isTenantRole(tenantId, ['admin', 'hr', 'accountant']) ||
+          (isTenantMember(tenantId) && existing().userId == request.auth.uid)
+        );
+        allow list: if isVerified() && (
+          isSuperAdmin() ||
+          (isTenantRole(tenantId, ['admin', 'hr', 'accountant']) && resource.data.tenantId == tenantId) ||
+          (isTenantMember(tenantId) && resource.data.userId == request.auth.uid)
+        );
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(slipId) &&
+          isValidSalarySlip(incoming(), tenantId, slipId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant']));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(slipId) &&
+          isValidSalarySlip(incoming(), tenantId, slipId) &&
+          incoming().updatedAt == request.time &&
+          incoming().slipId == existing().slipId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().runId == existing().runId &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().createdAt == existing().createdAt && (
+            isSuperAdmin() ||
+            (isTenantRole(tenantId, ['admin', 'accountant']) && incoming().diff(existing()).affectedKeys().hasOnly(['daysPresent', 'overtimeHours', 'relieverShifts', 'basicEarned', 'hraEarned', 'otherAllowance', 'overtimePay', 'relieverPay', 'grossEarnings', 'pfEmployee', 'pfEmployer', 'esiEmployee', 'esiEmployer', 'ptDeduction', 'otherDeductions', 'totalDeductions', 'netPay', 'status', 'updatedAt']))
+          );
+        allow delete: if isSuperAdmin() && isValidId(tenantId) && isValidId(slipId);
+      }
+
+      // ---------- /tenants/{tenantId}/invoices/{invoiceId} ----------
+      match /invoices/{invoiceId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(invoiceId) && (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant']));
+        allow list: if isVerified() && (isSuperAdmin() || (isTenantRole(tenantId, ['admin', 'accountant']) && resource.data.tenantId == tenantId));
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(invoiceId) &&
+          isValidInvoice(incoming(), tenantId, invoiceId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) && (
+            isSuperAdmin() ||
+            (isTenantAdmin(tenantId) && incoming().status == 'pending')
+          );
+        allow update: if isSuperAdmin() && isValidId(tenantId) && isValidId(invoiceId) &&
+          isValidInvoice(incoming(), tenantId, invoiceId) &&
+          incoming().updatedAt == request.time &&
+          incoming().invoiceId == existing().invoiceId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentRef', 'periodStart', 'periodEnd', 'updatedAt']);
+        allow delete: if isSuperAdmin() && isValidId(tenantId) && isValidId(invoiceId);
+      }
+
+      // ---------- /tenants/{tenantId}/billingDocs/{docId} ----------
+      match /billingDocs/{docId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(docId) && (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant', 'hr']));
+        allow list: if isVerified() && (isSuperAdmin() || (isTenantRole(tenantId, ['admin', 'accountant', 'hr']) && resource.data.tenantId == tenantId));
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(docId) &&
+          isValidBillingDoc(incoming(), tenantId, docId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().createdByUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant']));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(docId) &&
+          isValidBillingDoc(incoming(), tenantId, docId) &&
+          incoming().updatedAt == request.time &&
+          incoming().docId == existing().docId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant'])) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['clientName', 'clientGstin', 'siteName', 'dueDate', 'subtotal', 'gstRate', 'gstAmount', 'totalAmount', 'recurring', 'status', 'notes', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(docId) && (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant']));
+      }
+
+      // ---------- /tenants/{tenantId}/leaveRequests/{leaveId} ----------
+      match /leaveRequests/{leaveId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(leaveId) && (
+          isSuperAdmin() ||
+          isTenantRole(tenantId, ['admin', 'hr', 'supervisor']) ||
+          (isTenantMember(tenantId) && existing().requestedByUid == request.auth.uid)
+        );
+        allow list: if isVerified() && (
+          isSuperAdmin() ||
+          (isTenantRole(tenantId, ['admin', 'hr', 'supervisor']) && resource.data.tenantId == tenantId) ||
+          (isTenantMember(tenantId) && resource.data.requestedByUid == request.auth.uid)
+        );
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(leaveId) &&
+          isValidLeaveRequest(incoming(), tenantId, leaveId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().requestedByUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantMember(tenantId));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(leaveId) &&
+          isValidLeaveRequest(incoming(), tenantId, leaveId) &&
+          incoming().updatedAt == request.time &&
+          incoming().leaveId == existing().leaveId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().requestedByUid == existing().requestedByUid &&
+          incoming().createdAt == existing().createdAt &&
+          (isSuperAdmin() || isTenantAdminOrHR(tenantId)) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['toDate', 'reason', 'noticeServedDays', 'settlementNote', 'status', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(leaveId) && (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+      }
+
+      // ---------- /tenants/{tenantId}/financeEntries/{entryId} ----------
+      match /financeEntries/{entryId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(entryId) && (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant']));
+        allow list: if isVerified() && (isSuperAdmin() || (isTenantRole(tenantId, ['admin', 'accountant']) && resource.data.tenantId == tenantId));
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(entryId) &&
+          isValidFinanceEntry(incoming(), tenantId, entryId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().createdByUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant']));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(entryId) &&
+          isValidFinanceEntry(incoming(), tenantId, entryId) &&
+          incoming().updatedAt == request.time &&
+          incoming().entryId == existing().entryId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant'])) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['category', 'accountHead', 'paymentMode', 'date', 'amount', 'reference', 'description', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(entryId) && (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'accountant']));
+      }
+
+      // ---------- /tenants/{tenantId}/patrolCheckpoints/{checkpointId} ----------
+      match /patrolCheckpoints/{checkpointId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(checkpointId) && (isSuperAdmin() || isTenantMember(tenantId));
+        allow list: if isVerified() && (isSuperAdmin() || (isTenantMember(tenantId) && resource.data.tenantId == tenantId));
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(checkpointId) &&
+          isValidPatrolCheckpoint(incoming(), tenantId, checkpointId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'hr', 'supervisor']));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(checkpointId) &&
+          isValidPatrolCheckpoint(incoming(), tenantId, checkpointId) &&
+          incoming().updatedAt == request.time &&
+          incoming().checkpointId == existing().checkpointId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().createdAt == existing().createdAt && (
+            isSuperAdmin() ||
+            (isTenantRole(tenantId, ['admin', 'hr', 'supervisor']) && incoming().diff(existing()).affectedKeys().hasOnly(['siteId', 'siteName', 'label', 'zone', 'status', 'lastScannedAt', 'updatedAt'])) ||
+            (isTenantMember(tenantId) && incoming().diff(existing()).affectedKeys().hasOnly(['lastScannedAt', 'updatedAt']))
+          );
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(checkpointId) && (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+      }
+
+      // ---------- /tenants/{tenantId}/patrolScans/{scanId} ----------
+      match /patrolScans/{scanId} {
+        allow get: if isVerified() && isValidId(tenantId) && isValidId(scanId) && (
+          isSuperAdmin() ||
+          isTenantRole(tenantId, ['admin', 'hr', 'supervisor']) ||
+          (isTenantMember(tenantId) && existing().guardUid == request.auth.uid)
+        );
+        allow list: if isVerified() && (
+          isSuperAdmin() ||
+          (isTenantRole(tenantId, ['admin', 'hr', 'supervisor']) && resource.data.tenantId == tenantId) ||
+          (isTenantMember(tenantId) && resource.data.guardUid == request.auth.uid)
+        );
+        allow create: if isVerified() && isValidId(tenantId) && isValidId(scanId) &&
+          isValidPatrolScan(incoming(), tenantId, scanId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          incoming().guardUid == request.auth.uid &&
+          exists(/databases/$(database)/documents/tenants/$(tenantId)) &&
+          (isSuperAdmin() || isTenantMember(tenantId));
+        allow update: if isVerified() && isValidId(tenantId) && isValidId(scanId) &&
+          isValidPatrolScan(incoming(), tenantId, scanId) &&
+          incoming().updatedAt == request.time &&
+          incoming().scanId == existing().scanId &&
+          incoming().tenantId == existing().tenantId &&
+          incoming().guardUid == existing().guardUid &&
+          incoming().createdAt == existing().createdAt &&
+          (isSuperAdmin() || isTenantRole(tenantId, ['admin', 'hr', 'supervisor'])) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'alertNote', 'updatedAt']);
+        allow delete: if isVerified() && isValidId(tenantId) && isValidId(scanId) && (isSuperAdmin() || isTenantAdminOrHR(tenantId));
+      }
+    }
+  }
+}
