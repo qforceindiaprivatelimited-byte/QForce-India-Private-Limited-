@@ -3,12 +3,12 @@ import { Menu, X, ArrowUpRight, Phone, Mail, MessageCircle, Lock } from 'lucide-
 import { COMPANY_INFO, buildWhatsAppUrl, type PageRoute } from '../data/siteData';
 
 const NAV_ITEMS: { label: string; route: PageRoute }[] = [
+  { label: 'Home', route: 'home' },
   { label: 'About', route: 'about' },
-  { label: 'Security', route: 'security' },
-  { label: 'Facility', route: 'facility' },
-  { label: 'Lifecycle', route: 'lifecycle' },
+  { label: 'Security Services', route: 'security' },
+  { label: 'Facility Services', route: 'facility' },
   { label: 'Careers', route: 'careers' },
-  { label: 'Branches', route: 'branches' },
+  { label: 'Contact Us', route: 'contact' },
 ];
 
 interface NavbarProps {
@@ -60,7 +60,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
           scrolled ? 'shadow-[0_6px_24px_rgba(3,33,98,0.09)]' : ''
         }`}
       >
-        <div className="max-w-[1200px] mx-auto px-5 md:px-8 h-16 md:h-[76px] flex items-center justify-between gap-6">
+        <div className="max-w-[1200px] mx-auto px-5 md:px-8 h-16 md:h-[76px] flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => handleNav('home')}
@@ -70,13 +70,13 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
             <img
               src={COMPANY_INFO.logo}
               alt="Q-Force India Private Limited"
-              className="h-10 md:h-[48px] w-auto object-contain"
+              className="h-10 md:h-[46px] w-auto object-contain"
             />
           </button>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-5 xl:gap-7"
+            className="hidden lg:flex items-center gap-3.5 xl:gap-6"
           >
             {NAV_ITEMS.map((item) => {
               const active = currentRoute === item.route;
@@ -102,7 +102,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
             <button
               type="button"
               onClick={() => handleNav('erp')}
-              className="hidden sm:inline-flex items-center gap-1.5 bg-[#032162] hover:bg-[#021540] text-white text-[13px] font-semibold px-3.5 xl:px-4 py-2.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#032162]"
+              className="hidden sm:inline-flex items-center gap-1.5 bg-[#032162] hover:bg-[#021540] text-white text-[12.5px] xl:text-[13px] font-semibold px-3 xl:px-4 py-2.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#032162]"
             >
               <Lock className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Portal Login</span>
@@ -110,7 +110,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
             <button
               type="button"
               onClick={() => handleNav('contact')}
-              className="hidden sm:inline-flex items-center gap-1.5 bg-[#96051E] hover:bg-[#700416] text-white text-[13px] font-semibold px-4 xl:px-5 py-2.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#96051E]"
+              className="hidden sm:inline-flex items-center gap-1.5 bg-[#96051E] hover:bg-[#700416] text-white text-[12.5px] xl:text-[13px] font-semibold px-3.5 xl:px-5 py-2.5 transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#96051E]"
             >
               <span>Get Quote</span>
               <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -134,20 +134,12 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
             className="lg:hidden bg-white border-t border-[#e4e8f0] px-5 pb-6 pt-2 shadow-[0_18px_30px_rgba(9,27,64,0.14)]"
           >
             <div className="flex flex-col">
-              <button
-                type="button"
-                onClick={() => handleNav('home')}
-                className={`text-left py-3.5 text-[15px] font-semibold border-b border-[#e4e8f0] transition-colors cursor-pointer ${
-                  currentRoute === 'home' ? 'text-[#96051E]' : 'text-[#0a1a3a]'
-                }`}
-              >
-                Home
-              </button>
               {NAV_ITEMS.map((item) => (
                 <button
                   key={item.route}
                   type="button"
                   onClick={() => handleNav(item.route)}
+                  aria-current={currentRoute === item.route ? 'page' : undefined}
                   className={`text-left py-3.5 text-[15px] font-semibold border-b border-[#e4e8f0] transition-colors cursor-pointer ${
                     currentRoute === item.route
                       ? 'text-[#96051E]'
@@ -164,7 +156,7 @@ export function Navbar({ currentRoute, onNavigate }: NavbarProps) {
                   className="w-full inline-flex items-center justify-center gap-2 bg-[#032162] hover:bg-[#021540] text-white text-[13px] font-semibold px-4 py-3 transition-colors cursor-pointer"
                 >
                   <Lock className="w-4 h-4" aria-hidden="true" />
-                  <span>ERP Portal Login</span>
+                  <span>Portal Login</span>
                 </button>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
