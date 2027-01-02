@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -9,16 +9,16 @@ import { LifecyclePage } from './pages/LifecyclePage';
 import { CareersPage } from './pages/CareersPage';
 import { BranchesPage } from './pages/BranchesPage';
 import { ContactPage } from './pages/ContactPage';
-import { ERPPortalPage } from './pages/ERPPortalPage';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
-import { ERPAuthProvider } from './contexts/ERPAuthContext';
 import {
   FACILITY_SERVICES,
   SECURITY_SERVICES,
   buildWhatsAppUrl,
   type PageRoute,
 } from './data/siteData';
+
+const ERPPortalRoute = lazy(() => import('./pages/ERPPortalPage'));
 
 const VALID_ROUTES: PageRoute[] = [
   'home',
@@ -33,7 +33,11 @@ const VALID_ROUTES: PageRoute[] = [
 ];
 
 function getRouteFromHash(): PageRoute {
-  const cleaned = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+  const cleaned = window.location.hash
+    .replace(/^#\/?/, '')
+    .split('?')[0]
+    .replace(/\/+$/, '')
+    .toLowerCase();
   if (VALID_ROUTES.includes(cleaned as PageRoute)) {
     return cleaned as PageRoute;
   }
@@ -74,11 +78,22 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <ERPAuthProvider>
-        {route === 'erp' ? (
-          <ERPPortalPage onNavigate={navigate} />
-        ) : (
-          <div className="min-h-screen flex flex-col bg-white text-[#0a1a3a]">
+      {route === 'erp' ? (
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-[#f4f6fa] flex items-center justify-center p-6">
+              <div className="text-center">
+                <p className="text-[14px] font-semibold text-[#032162]">
+                  Loading Q-Force SaaS ERP…
+                </p>
+              </div>
+            </div>
+          }
+        >
+          <ERPPortalRoute onNavigate={navigate} />
+        </Suspense>
+      ) : (
+        <div className="min-h-screen flex flex-col bg-white text-[#0a1a3a]">
             <Navbar currentRoute={route} onNavigate={navigate} />
 
             <main className="flex-1">
@@ -132,9 +147,8 @@ export default function App() {
               <span className="hidden sm:inline">WhatsApp Enquiry</span>
             </a>
           </div>
-        )}
-        <OfflineIndicator />
-      </ERPAuthProvider>
+      )}
+      <OfflineIndicator />
     </ErrorBoundary>
   );
 }

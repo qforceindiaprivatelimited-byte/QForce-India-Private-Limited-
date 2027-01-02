@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { COMPANY_INFO, type PageRoute } from '../data/siteData';
-import { useERPAuth } from '../contexts/ERPAuthContext';
+import { ERPAuthProvider, useERPAuth } from '../contexts/ERPAuthContext';
 import { ERPAuthView } from '../components/erp/ERPAuthView';
 import { ERPOnboardingView } from '../components/erp/ERPOnboardingView';
 import { SuperAdminPanel } from '../components/erp/SuperAdminPanel';
@@ -571,3 +571,12 @@ export function ERPPortalPage({ onNavigate }: ERPPortalPageProps) {
     </div>
   );
 }
+
+export default function ERPPortalRoute({ onNavigate }: ERPPortalPageProps) {
+  return (
+    <ERPAuthProvider>
+      <ERPPortalPage onNavigate={onNavigate} />
+    </ERPAuthProvider>
+  );
+}
+

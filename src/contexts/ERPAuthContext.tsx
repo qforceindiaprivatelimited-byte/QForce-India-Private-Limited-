@@ -190,11 +190,19 @@ export function ERPAuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      setAuthReady(true);
-      void loadUserContext(user);
-    });
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      (user) => {
+        setFirebaseUser(user);
+        setAuthReady(true);
+        void loadUserContext(user);
+      },
+      (err) => {
+        console.error('Firebase auth state error:', err);
+        setAuthError(err.message || 'Authentication service is unavailable.');
+        setAuthReady(true);
+      }
+    );
     return unsubscribe;
   }, [loadUserContext]);
 
