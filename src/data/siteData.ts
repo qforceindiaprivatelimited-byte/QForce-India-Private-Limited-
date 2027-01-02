@@ -92,6 +92,18 @@ export interface BranchItem {
   email: string;
 }
 
+export interface FAQItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+export interface MilestoneStat {
+  id: string;
+  value: string;
+  label: string;
+}
+
 export const COMPANY_INFO = {
   name: 'Q-Force India Private Limited',
   logo: '/assets/qforce-logo.webp',
@@ -175,81 +187,116 @@ export const HOME_STATS = [
   { value: '100%', label: 'Verified & Compliant Manpower' },
 ];
 
+export const WHY_CHOOSE_CONTENT = {
+  eyebrow: 'Why Choose Q-Force India Private Limited?',
+  title: 'Your Safety, Our Responsibility.',
+  paragraphs: [
+    'At Q-Force India Private Limited, we believe that security and facility management are not just services; they are responsibilities that require commitment, professionalism, discipline and trust.',
+    'Established in 2017, Q-Force delivers integrated Security and Facility Management Solutions designed to create safer, cleaner and better-managed environments for residential communities, corporate offices, commercial establishments, industries and IT parks.',
+  ],
+  differentHeading: 'What Makes Q-Force Different?',
+  promiseTitle: 'Our Promise',
+  promiseBody:
+    "At Q-Force, we don't just deploy manpower. We build dependable service partnerships through accountability, continuous supervision, operational discipline and a commitment to client satisfaction.",
+  promiseTagline:
+    'Q-Force India Private Limited – Protecting People. Securing Properties. Managing Facilities. Building Trust.',
+};
+
 export const WHY_CHOOSE_PILLARS: PillarItem[] = [
   {
     number: '01',
-    title: 'PSARA Licenced & ISO 9001-2015',
+    title: 'Trained & Verified Professionals',
     description:
-      'Operating since 2017 with valid statutory licences, documented quality processes, and transparent audit-ready records.',
+      'We deploy trained, verified and professionally groomed security personnel who understand their responsibilities and follow established security procedures.',
   },
   {
     number: '02',
-    title: '100% Verified Manpower',
+    title: 'Strong Supervision & Monitoring',
     description:
-      'Aadhaar, PAN, address verification, police clearance, and reference checks are completed before any guard or technician joins your site.',
+      'Regular site inspections, supervisor visits, attendance monitoring and performance reviews help maintain service quality and discipline.',
   },
   {
     number: '03',
-    title: 'Zero Unmanned Posts',
+    title: 'Complete Facility Management',
     description:
-      'Dedicated weekly-off reliever pool and standby teams stationed at our Varthur hub ensure uninterrupted 24/7 coverage.',
+      'From housekeeping and gardening to electrical, plumbing, STP/WTP operations and swimming pool maintenance, we provide comprehensive facility support.',
   },
   {
     number: '04',
-    title: 'Full Statutory Compliance',
+    title: 'Standard Operating Procedures (SOPs)',
     description:
-      'Monthly PF, ESIC, minimum wages, and bank-transfer payroll proofs accompany every client invoice for complete peace of mind.',
+      'Clearly defined duties, reporting procedures, visitor management, emergency response protocols and site-specific operating standards.',
   },
   {
     number: '05',
-    title: 'Smart Gate & Digital Tracking',
+    title: 'Client-Focused Approach',
     description:
-      'Integrated attendance, live GPS workforce tracking, visitor verification, and digital patrol logs backed by our Operations Desk.',
+      "We understand every client's requirements and develop customized service solutions to meet operational needs and expectations.",
   },
   {
     number: '06',
-    title: 'Security + Facility Under One Roof',
+    title: 'Technology-Enabled Operations',
     description:
-      'Combine 9 security services and 9 facility services under one contract, one supervisor chain, and one unified invoice.',
+      'We emphasize digital attendance, workforce monitoring, reporting and technology-driven operational management.',
   },
 ];
 
+export const ASSURED_CONTENT = {
+  eyebrow: 'Assured Services',
+  title:
+    'Q-Force India Private Limited – Committed to Reliable, Professional & Consistent Service Delivery.',
+  paragraphs: [
+    'At Q-Force India Private Limited, we assure our clients of dependable security and facility management services through trained manpower, effective supervision, structured Standard Operating Procedures (SOPs) and continuous performance monitoring.',
+    'Our commitment is to deliver services that meet agreed standards, maintain operational discipline and provide peace of mind to every client.',
+  ],
+  assurancesHeading: 'Our Service Assurances',
+  commitmentHeading: 'Our Commitment to You',
+  commitments: [
+    'Consistent service quality.',
+    'Professional and disciplined workforce.',
+    'Transparent operational reporting.',
+    'Timely issue resolution.',
+    'Continuous improvement.',
+    'Long-term client relationships.',
+  ],
+};
+
 export const ASSURED_SERVICES: AssuredItem[] = [
   {
-    code: 'A1',
-    title: 'Rapid Mobilization (24–48 hrs)',
+    code: '01',
+    title: 'Security & Safety Assurance',
     description:
-      'Fast deployment of verified security guards and facility crews following site survey and post-order approval.',
+      'Trained security personnel, access control, visitor management and emergency response procedures.',
   },
   {
-    code: 'A2',
-    title: 'Crisp Uniform & Turnout Standard',
+    code: '02',
+    title: 'Verified Manpower Deployment',
     description:
-      'Issue of official Q-Force India uniforms, ID cards, caps, boots, lanyards, and PPE across every active site.',
+      'Background verification, document checks, appropriate training and professional grooming.',
   },
   {
-    code: 'A3',
-    title: 'Regular Training & Fire Drills',
+    code: '03',
+    title: 'Regular Supervision',
     description:
-      'Ongoing parade discipline, visitor handling, fire-extinguisher demonstrations, and chemical/electrical safety refreshers.',
+      'Site inspections, attendance verification, duty monitoring and performance assessments.',
   },
   {
-    code: 'A4',
-    title: '24/7 Operations Control Room',
+    code: '04',
+    title: 'Operational Continuity',
     description:
-      'Direct helpline support (+91 88611 42868 / +91 77606 88868) with rapid field officer escalation for any site incident.',
+      'Structured shift management and prompt coordination to minimize service disruptions.',
   },
   {
-    code: 'A5',
-    title: 'Surprise Night Patrol Audits',
+    code: '05',
+    title: 'Statutory & Regulatory Compliance',
     description:
-      'Unannounced supervisor checks keep night-shift posts alert, punctual, and fully aligned with client post orders.',
+      'Commitment to applicable labour laws, statutory requirements, licensing and contractual obligations.',
   },
   {
-    code: 'A6',
-    title: 'Dedicated Client Relationship Manager',
+    code: '06',
+    title: 'Client Support & Accountability',
     description:
-      'Monthly SLA reviews, feedback closure, and proactive roster optimization tailored to your property needs.',
+      'Responsive communication, complaint resolution and regular service reviews.',
   },
 ];
 
@@ -1434,4 +1481,49 @@ export const BRANCHES: BranchItem[] = [
     phone: '+91 88611 42868',
     email: 'info@q-force.in',
   },
+];
+
+export const FAQS: FAQItem[] = [
+  {
+    id: 'faq-security-services',
+    question: 'What are the security services of Q-Force India?',
+    answer:
+      'Q-Force India provides 9 specialized security services: Apartment Security Guards, Commercial Security Guards, Industrial & Factory Security, Office & Corporate Security, Armed Gunmen, Personal Bodyguards (PSO), Female Lady Escorts, CCTV AMC & Monitoring Support, and Event & Night Patrol Audits — all governed by written post orders and 24/7 supervision.',
+  },
+  {
+    id: 'faq-locations',
+    question: 'What are your locations of service?',
+    answer:
+      'We operate Pan-India from our Head Office in Varthur, Bengaluru and Corporate Office in Vashi, Navi Mumbai, with 12 branch locations covering Bengaluru, Navi Mumbai, Chennai, Hyderabad, Visakhapatnam, Bhubaneswar, Kolkata, Delhi, Ranchi, Ahmedabad, Pune, and Gurugram.',
+  },
+  {
+    id: 'faq-training',
+    question: 'Do your guards have professional training?',
+    answer:
+      'Yes. Before deployment, every security guard completes structured training covering parade discipline, uniform turnout, access control, visitor and vendor register SOPs, shift-handover etiquette, fire-extinguisher demonstrations, and emergency response protocols, reinforced by regular supervisor refresher briefings.',
+  },
+  {
+    id: 'faq-other-services',
+    question: 'Do you offer anything besides security?',
+    answer:
+      'Yes. Alongside security, Q-Force India delivers 9 technical and soft Integrated Facility Management services under one roof: Facility Managers, Housekeeping, Electricians, Plumbers, STP/WTP Plant Operators, Swimming Pool Care, Pest Control, Gardening & Landscaping, and Industrial/Deep Cleaning manpower.',
+  },
+  {
+    id: 'faq-tailor-plans',
+    question: 'Is it possible to tailor security plans differently according to the business?',
+    answer:
+      'Absolutely. Every site begins with a detailed requirement assessment and site survey. We customize shift patterns (8-hour or 12-hour with dedicated weekly-off relievers), post orders, headcount, access-control procedures, night patrol audits, and combined security + facility packages specifically for apartments, corporates, IT parks, commercial hubs, or factories.',
+  },
+  {
+    id: 'faq-background',
+    question: 'What do you do to ensure the reliability and background of your employees?',
+    answer:
+      'Every employee undergoes thorough pre-deployment vetting including Aadhaar and PAN verification, permanent and present address verification, Police Verification Certificate (PCC) / police clearance, previous employment reference checks, and bank-account verification — backed by ongoing site inspections, digital attendance, and live GPS workforce monitoring.',
+  },
+];
+
+export const MILESTONE_STATS: MilestoneStat[] = [
+  { id: 'clients', value: '400+', label: 'Reputed Clients' },
+  { id: 'experience', value: '18', label: 'Years Of Experience' },
+  { id: 'guards', value: '1500+', label: 'Professional Security Guards' },
 ];

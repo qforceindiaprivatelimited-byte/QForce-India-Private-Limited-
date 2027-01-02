@@ -1,10 +1,9 @@
 import { ShieldCheck, Award, CalendarCheck2, ArrowUpRight } from 'lucide-react';
-import {
-  WHY_CHOOSE_PILLARS,
-  type PageRoute,
-} from '../data/siteData';
+import { type PageRoute } from '../data/siteData';
 import { PageHeader } from '../components/PageHeader';
 import { BrandImage } from '../components/BrandImage';
+import { WhyChooseSection } from '../components/WhyChooseSection';
+import { ClientsAndStatsSection } from '../components/ClientsAndStatsSection';
 import { AssuredGrid } from '../components/AssuredGrid';
 import { OperationsGallery } from '../components/OperationsGallery';
 
@@ -134,41 +133,9 @@ export function AboutPage({ onNavigate }: AboutPageProps) {
         </div>
       </section>
 
-      <section className="py-20 md:py-24 bg-[#f4f6fa]">
-        <div className="max-w-[1200px] mx-auto px-5 md:px-8">
-          <div className="max-w-[740px] mx-auto text-center mb-12">
-            <p className="text-[12px] font-semibold tracking-[0.14em] uppercase text-[#96051E] mb-3">
-              Why Choose Q-Force India
-            </p>
-            <h2 className="text-[clamp(1.85rem,3.2vw,2.65rem)] font-bold text-[#0a1a3a] leading-[1.15] tracking-[-0.025em] mb-4">
-              Built for Reliability, Compliance &amp; Accountability.
-            </h2>
-            <p className="text-[15px] md:text-[16px] text-[#5a677e] leading-[1.65]">
-              Six operating pillars that protect residents, employees, assets,
-              and management committees every single shift.
-            </p>
-          </div>
+      <WhyChooseSection tone="pale" />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {WHY_CHOOSE_PILLARS.map((pillar) => (
-              <article
-                key={pillar.number}
-                className="bg-white border border-[#e4e8f0] p-6 flex flex-col"
-              >
-                <span className="font-display font-bold text-[22px] text-[#96051E] tabular-nums mb-3">
-                  {pillar.number}
-                </span>
-                <h3 className="text-[18px] font-bold text-[#0a1a3a] mb-2 leading-snug">
-                  {pillar.title}
-                </h3>
-                <p className="text-[13px] text-[#5a677e] leading-[1.65]">
-                  {pillar.description}
-                </p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
+      <ClientsAndStatsSection />
 
       <AssuredGrid tone="white" />
 

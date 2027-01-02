@@ -18,6 +18,8 @@ import {
   type PageRoute,
 } from '../data/siteData';
 import { PageHeader } from '../components/PageHeader';
+import { BranchesShowcase } from '../components/BranchesShowcase';
+import { FAQSection } from '../components/FAQSection';
 
 const SERVICE_GROUPS = [
   {
@@ -388,6 +390,10 @@ export function ContactPage({
           </div>
         </div>
       </section>
+
+      <BranchesShowcase />
+
+      <FAQSection tone="pale" />
 
       <iframe
         title="Q-Force Head Office Varthur Bengaluru Map"

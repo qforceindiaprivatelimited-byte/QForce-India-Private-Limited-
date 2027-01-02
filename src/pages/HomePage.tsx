@@ -7,24 +7,23 @@ import {
   Play,
   Phone,
   MessageCircle,
-  ShieldCheck,
-  Building2,
   ClipboardCheck,
   Users,
 } from 'lucide-react';
 import {
   COMPANY_INFO,
-  FACILITY_SERVICES,
   HERO_SLIDES,
   HOME_STATS,
-  SECURITY_SERVICES,
-  WHY_CHOOSE_PILLARS,
   buildWhatsAppUrl,
   type PageRoute,
 } from '../data/siteData';
 import { BrandImage } from '../components/BrandImage';
+import { HomeServicesShowcase } from '../components/HomeServicesShowcase';
+import { WhyChooseSection } from '../components/WhyChooseSection';
+import { ClientsAndStatsSection } from '../components/ClientsAndStatsSection';
 import { AssuredGrid } from '../components/AssuredGrid';
 import { OperationsGallery } from '../components/OperationsGallery';
+import { FAQSection } from '../components/FAQSection';
 
 interface HomePageProps {
   onNavigate: (route: PageRoute) => void;
@@ -335,118 +334,14 @@ export function HomePage({ onNavigate, onRequestQuote }: HomePageProps) {
         </div>
       </section>
 
-      <section className="py-20 md:py-24 bg-[#f4f6fa]">
-        <div className="max-w-[1200px] mx-auto px-5 md:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
-            <div className="max-w-[650px]">
-              <p className="text-[12px] font-semibold tracking-[0.14em] uppercase text-[#96051E] mb-3">
-                Integrated Capabilities
-              </p>
-              <h2 className="text-[clamp(1.85rem,3.2vw,2.65rem)] font-bold text-[#0a1a3a] leading-[1.15] tracking-[-0.025em]">
-                9 Security &amp; 9 Facility Services under one roof.
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={() => onRequestQuote('Security & Facility Services')}
-              className="self-start md:self-auto inline-flex items-center gap-2 text-[13px] font-semibold text-[#96051E] hover:text-[#700416] transition-colors cursor-pointer"
-            >
-              <span>Request combined proposal</span>
-              <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-            </button>
-          </div>
+      <HomeServicesShowcase
+        onNavigate={onNavigate}
+        onRequestQuote={onRequestQuote}
+      />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
-            <div className="bg-white border border-[#e4e8f0] overflow-hidden flex flex-col">
-              <div className="aspect-[16/9] overflow-hidden bg-[#eaf0f8]">
-                <BrandImage
-                  src="/assets/aistudio/step_1055_media_12_41b5a609.jpg"
-                  alt="Q-Force Security Services"
-                  objectPosition="center 15%"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="p-6 md:p-7 flex flex-col flex-1">
-                <div className="flex items-center gap-2 text-[12px] font-semibold text-[#96051E] mb-2">
-                  <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                  <span>9 Specialized Security Services</span>
-                </div>
-                <h3 className="text-[22px] font-bold text-[#0a1a3a] mb-2">
-                  Security Services
-                </h3>
-                <p className="text-[14px] text-[#5a677e] leading-[1.65] mb-5 flex-1">
-                  {SECURITY_SERVICES.slice(0, 5)
-                    .map((s) => s.title)
-                    .join(', ')}{' '}
-                  plus Gunman, Bodyguard, CCTV AMC &amp; Event Patrol Audits.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('security')}
-                  className="self-start inline-flex items-center gap-1.5 bg-[#96051E] hover:bg-[#700416] text-white text-[13px] font-semibold px-5 py-2.5 transition-colors cursor-pointer"
-                >
-                  <span>Explore All 9 Security Services</span>
-                  <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
+      <WhyChooseSection tone="white" />
 
-            <div className="bg-white border border-[#e4e8f0] overflow-hidden flex flex-col">
-              <div className="aspect-[16/9] overflow-hidden bg-[#eaf0f8]">
-                <BrandImage
-                  src="/assets/aistudio/qforce_hero_facility_v2_1795700822361_5fdf490e.webp"
-                  alt="Q-Force Facility Services Team"
-                  objectPosition="center 20%"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-              <div className="p-6 md:p-7 flex flex-col flex-1">
-                <div className="flex items-center gap-2 text-[12px] font-semibold text-[#032162] mb-2">
-                  <Building2 className="w-4 h-4" aria-hidden="true" />
-                  <span>9 Technical &amp; Soft-Facility Services</span>
-                </div>
-                <h3 className="text-[22px] font-bold text-[#0a1a3a] mb-2">
-                  Integrated Facility Management
-                </h3>
-                <p className="text-[14px] text-[#5a677e] leading-[1.65] mb-5 flex-1">
-                  {FACILITY_SERVICES.slice(0, 5)
-                    .map((s) => s.title)
-                    .join(', ')}{' '}
-                  plus STP/WTP Operation, Pool Care, Pest Control &amp; Deep
-                  Cleaning.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('facility')}
-                  className="self-start inline-flex items-center gap-1.5 bg-[#032162] hover:bg-[#021540] text-white text-[13px] font-semibold px-5 py-2.5 transition-colors cursor-pointer"
-                >
-                  <span>Explore All 9 Facility Services</span>
-                  <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {WHY_CHOOSE_PILLARS.map((pillar) => (
-              <div
-                key={pillar.number}
-                className="bg-white border border-[#e4e8f0] p-5"
-              >
-                <span className="text-[12px] font-bold text-[#96051E] tabular-nums">
-                  {pillar.number}.
-                </span>
-                <h3 className="text-[16px] font-bold text-[#0a1a3a] mt-1 mb-1.5">
-                  {pillar.title}
-                </h3>
-                <p className="text-[13px] text-[#5a677e] leading-[1.6]">
-                  {pillar.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <ClientsAndStatsSection />
 
       <AssuredGrid tone="white" />
 
@@ -487,6 +382,8 @@ export function HomePage({ onNavigate, onRequestQuote }: HomePageProps) {
       </section>
 
       <OperationsGallery />
+
+      <FAQSection tone="white" onNavigate={onNavigate} />
     </>
   );
 }
